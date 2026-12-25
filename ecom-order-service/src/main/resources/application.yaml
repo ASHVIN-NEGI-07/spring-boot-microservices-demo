@@ -1,0 +1,97 @@
+
+spring:
+  application:
+    name: ecom-order-service
+
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    publisher-confirm-type: correlated
+
+
+  cloud:
+    openfeign:
+      client:
+        config:
+          ecom-inventory-service:
+            connectTimeout: 2000
+            readTimeout: 30000
+
+server:
+  port: 8080
+
+logging:
+  level:
+    org.example.ecomorderservice.client: DEBUG
+    com.netflix.discovery: DEBUG
+    org.springframework.amqp: DEBUG
+    org.springframework.amqp.rabbit: DEBUG
+    org.springframework.amqp.rabbit.connection: DEBUG
+    org.springframework.amqp.rabbit.core: DEBUG
+    com.rabbitmq.client: DEBUG
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    registry-fetch-interval-seconds: 30
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+resilience4j:
+  ratelimiter:
+    instances:
+      inventoryService:
+        limit-for-period: 2
+        limit-refresh-period: 10s
+        timeout-duration: 0s
+
+  circuitbreaker:
+    instances:
+      inventoryServiceCircuitBreaker:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 6
+        minimum-number-of-calls: 1
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        max-wait-duration-in-half-open-state: 5s
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - java.lang.RuntimeException
+          - java.io.IOException
+          - org.springframework.web.client.HttpServerErrorException
+        ignore-exceptions:
+          - java.lang.IllegalArgumentException
+
+  timelimiter:
+    instances:
+      inventoryServiceTimeLimiter:
+        timeout-duration: 2s
+        cancel-running-future: true
+
+  bulkhead:
+    instances:
+      inventoryServiceBulkHead:
+        max-concurrent-calls: 2
+        max-wait-duration: 0s
+
+  thread-pool-bulkhead:
+    instances:
+      inventoryServiceBulkHead:
+        max-thread-pool-size: 3
+        core-thread-pool-size: 1
+        queue-capacity: 0
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces
